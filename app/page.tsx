@@ -53,7 +53,9 @@ const PLANS = [
       "10.000 percakapan per bulan",
       "5.000.000 token AI per bulan",
       "5 koneksi Bot Telegram resmi",
+      "3 koneksi WhatsApp Cloud API resmi",
       "Kustomisasi branding Website Widget",
+      "Custom AI API Key (BYOK: OpenAI, Gemini, Groq)",
     ],
   },
   {
@@ -68,8 +70,8 @@ const PLANS = [
       "Hingga 100 anggota tim",
       "100.000 percakapan per bulan",
       "30.000.000 token AI per bulan",
-      "25 koneksi Bot Telegram resmi",
-      "Dukungan prioritas & integrasi kustom",
+      "25 koneksi Telegram & 25 WhatsApp Cloud API",
+      "Kustomisasi Widget + BYOK + Dukungan prioritas",
     ],
   },
 ];
@@ -81,12 +83,12 @@ export default function LandingPage() {
       className="min-h-screen bg-[#05060c] text-slate-100 flex flex-col relative overflow-x-hidden"
     >
       {/* Background Architectural Grid + Cosmic Starfield */}
-      <div className="pointer-events-none fixed inset-0 bg-enterprise-grid opacity-80" />
-      <div className="pointer-events-none fixed inset-0 bg-starfield opacity-70" />
+      <div className="pointer-events-none fixed inset-0 bg-enterprise-grid opacity-75 animate-grid-float" />
+      <div className="pointer-events-none fixed inset-0 bg-starfield opacity-70 animate-star-twinkle" />
 
-      {/* SynApse-Style Atmospheric Edge Aurora Glows */}
-      <div className="pointer-events-none absolute -top-20 -left-32 h-[640px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.28)_0%,rgba(99,102,241,0.12)_45%,transparent_75%)] blur-3xl" />
-      <div className="pointer-events-none absolute top-40 -right-32 h-[680px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(38,165,228,0.22)_0%,rgba(168,85,247,0.2)_45%,rgba(244,114,182,0.12)_65%,transparent_80%)] blur-3xl" />
+      {/* SynApse-Style Animated Atmospheric Edge Aurora Glows */}
+      <div className="pointer-events-none absolute -top-20 -left-32 h-[640px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.32)_0%,rgba(99,102,241,0.14)_45%,transparent_75%)] blur-3xl animate-aurora-slow" />
+      <div className="pointer-events-none absolute top-40 -right-32 h-[680px] w-[520px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(38,165,228,0.26)_0%,rgba(168,85,247,0.22)_45%,rgba(244,114,182,0.14)_65%,transparent_80%)] blur-3xl animate-aurora-alt" />
 
       {/* 1. PREMIUM FLOATING PILL NAVBAR */}
       <LandingNavbar />

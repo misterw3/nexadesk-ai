@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Globe, Loader2, MessageSquare, Save } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, Copy, Globe, Loader2, Lock, MessageSquare, Save } from "lucide-react";
 import type { WidgetConfiguration } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,8 @@ export default function WidgetPage() {
   const [configs, setConfigs] = useState<WidgetConfiguration[]>([]);
   const [selectedBotId, setSelectedBotId] = useState("");
   const [role, setRole] = useState("member");
+  const [allowCustomization, setAllowCustomization] = useState(true);
+  const [planName, setPlanName] = useState("Starter");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -74,6 +77,8 @@ export default function WidgetPage() {
           setChatbots(bots);
           setConfigs(cfgs);
           setRole(json.role || "member");
+          setAllowCustomization(json.allowWidgetCustomization !== false);
+          setPlanName(json.planName || "Starter");
           if (bots.length > 0) {
             setSelectedBotId(bots[0].id);
             hydrate(bots[0].id, cfgs, bots);
@@ -245,6 +250,29 @@ export default function WidgetPage() {
                 />
               </div>
 
+              {!allowCustomization && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <Lock className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-semibold text-white">
+                        Kustomisasi Branding Terkunci di Paket {planName}
+                      </p>
+                      <p className="text-[11px] text-slate-300">
+                        Warna aksen, posisi, logo kustom, dan whitelist domain hanya tersedia di paket Professional &amp; Enterprise.
+                      </p>
+                    </div>
+                  </div>
+                  <Link
+                    href="/subscription"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition shrink-0"
+                  >
+                    Upgrade
+                    <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="wColor">Accent Color</Label>
@@ -254,13 +282,13 @@ export default function WidgetPage() {
                       type="color"
                       value={primaryColor}
                       onChange={(e) => setPrimaryColor(e.target.value)}
-                      disabled={!canEdit}
-                      className="h-9 w-11 rounded border border-zinc-700 bg-zinc-900 cursor-pointer"
+                      disabled={!canEdit || !allowCustomization}
+                      className="h-9 w-11 rounded border border-zinc-700 bg-zinc-900 cursor-pointer disabled:opacity-50"
                     />
                     <Input
                       value={primaryColor}
                       onChange={(e) => setPrimaryColor(e.target.value)}
-                      disabled={!canEdit}
+                      disabled={!canEdit || !allowCustomization}
                     />
                   </div>
                 </div>
@@ -272,7 +300,7 @@ export default function WidgetPage() {
                     onChange={(e) =>
                       setPosition(e.target.value as "bottom-right" | "bottom-left")
                     }
-                    disabled={!canEdit}
+                    disabled={!canEdit || !allowCustomization}
                   >
                     <option value="bottom-right">Bottom Right</option>
                     <option value="bottom-left">Bottom Left</option>
@@ -296,7 +324,7 @@ export default function WidgetPage() {
                   placeholder="https://yourdomain.com/logo.png"
                   value={logoUrl}
                   onChange={(e) => setLogoUrl(e.target.value)}
-                  disabled={!canEdit}
+                  disabled={!canEdit || !allowCustomization}
                 />
               </div>
 
@@ -307,10 +335,10 @@ export default function WidgetPage() {
                 <Textarea
                   id="wDomains"
                   rows={3}
+                  disabled={!canEdit || !allowCustomization}
                   placeholder={"example.com\n*.example.com\nlocalhost"}
                   value={allowedDomainsText}
                   onChange={(e) => setAllowedDomainsText(e.target.value)}
-                  disabled={!canEdit}
                 />
                 <p className="text-xs text-zinc-500">
                   Leave empty to allow any domain during testing. In production,

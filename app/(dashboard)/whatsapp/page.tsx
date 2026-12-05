@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   Bot,
@@ -10,6 +11,7 @@ import {
   Copy,
   Database,
   Loader2,
+  Lock,
   MessageCircle,
   MessageSquare,
   ShieldCheck,
@@ -49,6 +51,9 @@ export default function WhatsAppPage() {
   const [migrationRequired, setMigrationRequired] = useState(false);
   const [serverReady, setServerReady] = useState(true);
   const [missingReqs, setMissingReqs] = useState<string[]>([]);
+  const [planLocked, setPlanLocked] = useState(false);
+  const [planName, setPlanName] = useState("Starter");
+  const [planLockReason, setPlanLockReason] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [selectedBotId, setSelectedBotId] = useState("");
@@ -77,6 +82,14 @@ export default function WhatsAppPage() {
       setLastSuccessfulMessageAt(json.lastSuccessfulMessageAt || null);
       setServerReady(Boolean(json.serverReady));
       setMissingReqs(json.missingRequirements || []);
+      if (json.planEntitlement) {
+        setPlanName(json.planEntitlement.planName || "Starter");
+        const locked = !json.planEntitlement.allowWhatsAppCloud;
+        setPlanLocked(locked);
+        setPlanLockReason(
+          locked ? json.planEntitlement.limit?.reason || null : null
+        );
+      }
     }
   }
 
@@ -99,6 +112,14 @@ export default function WhatsAppPage() {
           setLastSuccessfulMessageAt(json.lastSuccessfulMessageAt || null);
           setServerReady(Boolean(json.serverReady));
           setMissingReqs(json.missingRequirements || []);
+          if (json.planEntitlement) {
+            setPlanName(json.planEntitlement.planName || "Starter");
+            const locked = !json.planEntitlement.allowWhatsAppCloud;
+            setPlanLocked(locked);
+            setPlanLockReason(
+              locked ? json.planEntitlement.limit?.reason || null : null
+            );
+          }
           if (bots.length > 0) {
             setSelectedBotId((prev) => prev || bots[0].id);
           }
@@ -230,6 +251,32 @@ export default function WhatsAppPage() {
 
       {error && <StatusBanner variant="error" message={error} />}
       {success && <StatusBanner variant="success" message={success} />}
+
+      {planLocked && (
+        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/[0.07] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+              <Lock className="h-5 w-5 text-amber-300" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-semibold text-white">
+                WhatsApp Cloud API Terkunci di Paket {planName}
+              </p>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                {planLockReason ||
+                  "Upgrade ke paket Professional (hingga 3 nomor) atau Enterprise (hingga 25 nomor) untuk mengaktifkan integrasi WhatsApp Cloud API resmi."}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/subscription"
+            className="btn-brand-gradient inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shrink-0"
+          >
+            Upgrade Paket
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      )}
 
       {/* ONE-TIME WEBHOOK CREDENTIALS BOX AFTER CONNECT */}
       {newVerifyToken && newWebhookUrl && (
@@ -644,6 +691,7 @@ export default function WhatsAppPage() {
               type="submit"
               disabled={
                 !canManage ||
+                planLocked ||
                 connecting ||
                 !phoneNumberId.trim() ||
                 !accessToken.trim()
@@ -652,10 +700,14 @@ export default function WhatsAppPage() {
             >
               {connecting ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : planLocked ? (
+                <Lock className="mr-2 h-4 w-4" />
               ) : (
                 <ArrowRight className="mr-2 h-4 w-4" />
               )}
-              Validasi &amp; Hubungkan WhatsApp Cloud
+              {planLocked
+                ? `Terkunci di Paket ${planName} — Upgrade untuk Aktifkan`
+                : "Validasi & Hubungkan WhatsApp Cloud"}
             </Button>
           </form>
         </div>

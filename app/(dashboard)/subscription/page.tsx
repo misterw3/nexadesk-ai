@@ -7,6 +7,7 @@ import {
   ExternalLink,
   KeyRound,
   Loader2,
+  Lock,
   Receipt,
   Webhook,
 } from "lucide-react";
@@ -66,6 +67,7 @@ interface SubscriptionPayload {
     conversations: LimitCheckResult;
     aiTokens: LimitCheckResult;
     telegram: LimitCheckResult;
+    whatsapp?: LimitCheckResult;
   };
   paymentGateways: {
     midtransConfigured: boolean;
@@ -319,13 +321,24 @@ export default function SubscriptionPage() {
                 },
                 { label: "Token AI Bulanan", metric: data.usage.aiTokens },
                 { label: "Koneksi Telegram", metric: data.usage.telegram },
+                ...(data.usage.whatsapp
+                  ? [
+                      {
+                        label: "Koneksi WhatsApp Cloud",
+                        metric: data.usage.whatsapp,
+                      },
+                    ]
+                  : []),
               ].map((item) => {
-                const pct = Math.min(
-                  100,
-                  Math.round(
-                    (item.metric.current / Math.max(1, item.metric.limit)) * 100
-                  )
-                );
+                const isLockedFeature = item.metric.limit === 0;
+                const pct = isLockedFeature
+                  ? 100
+                  : Math.min(
+                      100,
+                      Math.round(
+                        (item.metric.current / Math.max(1, item.metric.limit)) * 100
+                      )
+                    );
                 return (
                   <div
                     key={item.label}
@@ -333,17 +346,26 @@ export default function SubscriptionPage() {
                   >
                     <div className="flex justify-between text-xs">
                       <span className="text-slate-400">{item.label}</span>
-                      <span className="font-medium text-slate-100">
-                        {item.metric.current.toLocaleString("id-ID")} /{" "}
-                        {item.metric.limit.toLocaleString("id-ID")}
-                      </span>
+                      {isLockedFeature ? (
+                        <span className="inline-flex items-center gap-1 font-medium text-amber-300">
+                          <Lock className="h-3 w-3" />
+                          Terkunci
+                        </span>
+                      ) : (
+                        <span className="font-medium text-slate-100">
+                          {item.metric.current.toLocaleString("id-ID")} /{" "}
+                          {item.metric.limit.toLocaleString("id-ID")}
+                        </span>
+                      )}
                     </div>
                     <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
                       <div
                         className={`h-full rounded-full ${
-                          pct >= 90
-                            ? "bg-red-500"
-                            : "bg-gradient-to-r from-[#26A5E4] to-[#a855f7]"
+                          isLockedFeature
+                            ? "bg-amber-500/40"
+                            : pct >= 90
+                              ? "bg-red-500"
+                              : "bg-gradient-to-r from-[#26A5E4] to-[#a855f7]"
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -395,22 +417,64 @@ export default function SubscriptionPage() {
                   </CardHeader>
                   <CardContent className="space-y-5">
                     <div className="space-y-2.5 text-xs text-slate-300">
-                      {[
-                        `Hingga ${plan.max_chatbots} AI chatbot`,
-                        `Hingga ${plan.max_documents} dokumen pengetahuan`,
-                        `Hingga ${plan.max_team_members} anggota tim`,
-                        `${plan.max_monthly_conversations.toLocaleString("id-ID")} percakapan/bulan`,
-                        `${plan.max_monthly_ai_tokens.toLocaleString("id-ID")} token AI/bulan`,
-                        `${plan.max_telegram_connections} koneksi Bot Telegram`,
-                        plan.allow_widget_customization
-                          ? "Kustomisasi branding widget penuh"
-                          : "Widget website standar",
-                      ].map((feat) => (
-                        <div key={feat} className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 text-[#26A5E4] shrink-0" />
-                          <span>{feat}</span>
-                        </div>
-                      ))}
+                      {(() => {
+                        const code = (plan.code || "").toLowerCase();
+                        const isEnterprise = code === "enterprise";
+                        const isProOrHigher = code === "professional" || isEnterprise;
+                        const rows: Array<{ label: string; unlocked: boolean }> = [
+                          { label: `Hingga ${plan.max_chatbots} AI chatbot`, unlocked: true },
+                          { label: `Hingga ${plan.max_documents} dokumen pengetahuan`, unlocked: true },
+                          { label: `Hingga ${plan.max_team_members} anggota tim`, unlocked: true },
+                          {
+                            label: `${plan.max_monthly_conversations.toLocaleString("id-ID")} percakapan/bulan`,
+                            unlocked: true,
+                          },
+                          {
+                            label: `${plan.max_monthly_ai_tokens.toLocaleString("id-ID")} token AI/bulan`,
+                            unlocked: true,
+                          },
+                          {
+                            label: `${plan.max_telegram_connections} koneksi Bot Telegram`,
+                            unlocked: true,
+                          },
+                          {
+                            label: isEnterprise
+                              ? "25 koneksi WhatsApp Cloud API"
+                              : isProOrHigher
+                                ? "3 koneksi WhatsApp Cloud API"
+                                : "WhatsApp Cloud API (Terkunci)",
+                            unlocked: isProOrHigher,
+                          },
+                          {
+                            label:
+                              plan.allow_widget_customization || isProOrHigher
+                                ? "Kustomisasi branding widget penuh"
+                                : "Kustomisasi branding widget (Terkunci)",
+                            unlocked: Boolean(plan.allow_widget_customization) || isProOrHigher,
+                          },
+                          {
+                            label: isProOrHigher
+                              ? "Custom AI API Key (BYOK: OpenAI, Gemini, Groq)"
+                              : "Custom AI API Key / BYOK (Terkunci)",
+                            unlocked: isProOrHigher,
+                          },
+                        ];
+                        return rows.map((feat) => (
+                          <div
+                            key={feat.label}
+                            className={`flex items-center gap-2 ${
+                              feat.unlocked ? "text-slate-200" : "text-slate-500"
+                            }`}
+                          >
+                            {feat.unlocked ? (
+                              <Check className="h-3.5 w-3.5 text-[#26A5E4] shrink-0" />
+                            ) : (
+                              <Lock className="h-3.5 w-3.5 text-amber-400/70 shrink-0" />
+                            )}
+                            <span>{feat.label}</span>
+                          </div>
+                        ));
+                      })()}
                     </div>
 
                     <Button

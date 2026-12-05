@@ -10,6 +10,11 @@ import {
   connectWhatsAppCloud,
   disconnectWhatsAppCloud,
 } from "@/services/whatsapp.service";
+import {
+  enforceWhatsAppConnectionLimit,
+  getOrganizationPlan,
+  getPlanEntitlements,
+} from "@/services/subscription.service";
 import { getIntegrationStatus } from "@/lib/env";
 import { getClientIp } from "@/lib/security/rate-limit";
 
@@ -19,34 +24,38 @@ export async function GET() {
     const supabase = await createClient();
     const admin = createAdminClient();
 
-    const [connRes, chatbotsRes, lastLogRes, docsRes] = await Promise.all([
-      supabase
-        .from("whatsapp_connections")
-        .select(
-          "id, organization_id, chatbot_id, phone_number_id, waba_id, display_phone_number, verified_name, webhook_url, status, last_error, connected_at, created_at, updated_at"
-        )
-        .eq("organization_id", ctx.activeOrganization.id)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("chatbots")
-        .select("id, name, is_active")
-        .eq("organization_id", ctx.activeOrganization.id)
-        .order("created_at", { ascending: true }),
-      admin
-        .from("whatsapp_message_logs")
-        .select("created_at")
-        .eq("organization_id", ctx.activeOrganization.id)
-        .in("status", ["sent", "received"])
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from("knowledge_documents")
-        .select("id", { count: "exact", head: true })
-        .eq("organization_id", ctx.activeOrganization.id)
-        .eq("status", "indexed"),
-    ]);
+    const [connRes, chatbotsRes, lastLogRes, docsRes, planInfo, waLimit] =
+      await Promise.all([
+        supabase
+          .from("whatsapp_connections")
+          .select(
+            "id, organization_id, chatbot_id, phone_number_id, waba_id, display_phone_number, verified_name, webhook_url, status, last_error, connected_at, created_at, updated_at"
+          )
+          .eq("organization_id", ctx.activeOrganization.id)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("chatbots")
+          .select("id, name, is_active")
+          .eq("organization_id", ctx.activeOrganization.id)
+          .order("created_at", { ascending: true }),
+        admin
+          .from("whatsapp_message_logs")
+          .select("created_at")
+          .eq("organization_id", ctx.activeOrganization.id)
+          .in("status", ["sent", "received"])
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("knowledge_documents")
+          .select("id", { count: "exact", head: true })
+          .eq("organization_id", ctx.activeOrganization.id)
+          .eq("status", "indexed"),
+        getOrganizationPlan(ctx.activeOrganization.id),
+        enforceWhatsAppConnectionLimit(ctx.activeOrganization.id),
+      ]);
 
+    const entitlements = getPlanEntitlements(planInfo.plan);
     const envStatus = getIntegrationStatus();
     const webhookBase =
       process.env.TELEGRAM_WEBHOOK_BASE_URL || process.env.APP_URL || "";
@@ -63,6 +72,12 @@ export async function GET() {
         ? null
         : (lastLogRes.data?.created_at ?? null),
       serverReady: envStatus.encryption && httpsReady,
+      planEntitlement: {
+        planName: entitlements.planName,
+        planCode: entitlements.planCode,
+        allowWhatsAppCloud: entitlements.allowWhatsAppCloud,
+        limit: waLimit,
+      },
       missingRequirements: [
         ...(!envStatus.encryption ? ["ENCRYPTION_KEY (32+ chars)"] : []),
         ...(!httpsReady ? ["HTTPS Public URL (ngrok / domain)"] : []),
@@ -89,6 +104,14 @@ export async function POST(request: Request) {
           details: parsed.error.flatten(),
         },
         { status: 400 }
+      );
+    }
+
+    const waLimit = await enforceWhatsAppConnectionLimit(ctx.activeOrganization.id);
+    if (!waLimit.allowed) {
+      return NextResponse.json(
+        { error: waLimit.reason, code: "PLAN_LOCKED" },
+        { status: 403 }
       );
     }
 

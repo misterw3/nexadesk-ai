@@ -8,7 +8,9 @@ import {
   enforceMonthlyTokenLimit,
   enforceTeamMemberLimit,
   enforceTelegramConnectionLimit,
+  enforceWhatsAppConnectionLimit,
   getOrganizationPlan,
+  getPlanEntitlements,
 } from "@/services/subscription.service";
 import { getIntegrationStatus } from "@/lib/env";
 
@@ -28,6 +30,7 @@ export async function GET() {
       conversations,
       aiTokens,
       telegram,
+      whatsapp,
     ] = await Promise.all([
       getOrganizationPlan(orgId),
       admin
@@ -47,7 +50,10 @@ export async function GET() {
       enforceMonthlyConversationLimit(orgId),
       enforceMonthlyTokenLimit(orgId),
       enforceTelegramConnectionLimit(orgId),
+      enforceWhatsAppConnectionLimit(orgId),
     ]);
+
+    const entitlements = getPlanEntitlements(planInfo.plan);
 
     const envStatus = getIntegrationStatus();
     const appBase = (
@@ -59,6 +65,7 @@ export async function GET() {
     return NextResponse.json({
       subscription: planInfo.subscription,
       currentPlan: planInfo.plan,
+      entitlements,
       plans: plansRes.data ?? [],
       orders: ordersRes.error ? [] : (ordersRes.data ?? []),
       ordersTableReady: !ordersRes.error,
@@ -71,6 +78,7 @@ export async function GET() {
         conversations,
         aiTokens,
         telegram,
+        whatsapp,
       },
       paymentGateways: {
         midtransConfigured: envStatus.midtrans && Boolean(midtransClientKey),

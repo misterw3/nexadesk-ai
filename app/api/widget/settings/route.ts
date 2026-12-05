@@ -7,13 +7,18 @@ import {
 } from "@/lib/security/auth-context";
 import { widgetConfigSchema } from "@/lib/validation/schemas";
 import { getClientIp } from "@/lib/security/rate-limit";
+import {
+  enforceWidgetCustomizationAllowed,
+  getOrganizationPlan,
+  getPlanEntitlements,
+} from "@/services/subscription.service";
 
 export async function GET() {
   try {
     const ctx = await requireOrgAccess();
     const supabase = await createClient();
 
-    const [{ data: chatbots }, { data: configs }] = await Promise.all([
+    const [{ data: chatbots }, { data: configs }, planInfo] = await Promise.all([
       supabase
         .from("chatbots")
         .select("id, name, public_id, is_active")
@@ -23,12 +28,17 @@ export async function GET() {
         .from("widget_configurations")
         .select("*")
         .eq("organization_id", ctx.activeOrganization.id),
+      getOrganizationPlan(ctx.activeOrganization.id),
     ]);
+
+    const entitlements = getPlanEntitlements(planInfo.plan);
 
     return NextResponse.json({
       chatbots: chatbots ?? [],
       configurations: configs ?? [],
       role: ctx.activeRole,
+      allowWidgetCustomization: entitlements.allowWidgetCustomization,
+      planName: entitlements.planName,
     });
   } catch (err) {
     if (err instanceof AuthError) {
@@ -65,6 +75,38 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Chatbot not found" }, { status: 404 });
     }
 
+    const customizationCheck = await enforceWidgetCustomizationAllowed(
+      ctx.activeOrganization.id
+    );
+
+    // Load existing config so Starter plans cannot bypass branding locks via API
+    const { data: existingConfig } = await supabase
+      .from("widget_configurations")
+      .select("primary_color, position, logo_url, allowed_domains")
+      .eq("chatbot_id", d.chatbot_id)
+      .eq("organization_id", ctx.activeOrganization.id)
+      .maybeSingle();
+
+    if (!customizationCheck.allowed) {
+      const currentColor = (existingConfig?.primary_color || "#7c3aed").toLowerCase();
+      const currentPosition = existingConfig?.position || "bottom-right";
+      const currentLogo = existingConfig?.logo_url || "";
+      const currentDomains = existingConfig?.allowed_domains || [];
+
+      const attemptedBrandingChange =
+        d.primary_color.toLowerCase() !== currentColor ||
+        d.position !== currentPosition ||
+        (d.logo_url || "") !== currentLogo ||
+        JSON.stringify(d.allowed_domains) !== JSON.stringify(currentDomains);
+
+      if (attemptedBrandingChange) {
+        return NextResponse.json(
+          { error: customizationCheck.reason, code: "PLAN_LOCKED" },
+          { status: 403 }
+        );
+      }
+    }
+
     const { data, error } = await supabase
       .from("widget_configurations")
       .upsert(
@@ -75,10 +117,18 @@ export async function PUT(request: Request) {
           title: d.title,
           subtitle: d.subtitle || null,
           welcome_message: d.welcome_message,
-          primary_color: d.primary_color,
-          position: d.position,
-          logo_url: d.logo_url || null,
-          allowed_domains: d.allowed_domains,
+          primary_color: customizationCheck.allowed
+            ? d.primary_color
+            : existingConfig?.primary_color || "#7c3aed",
+          position: customizationCheck.allowed
+            ? d.position
+            : existingConfig?.position || "bottom-right",
+          logo_url: customizationCheck.allowed
+            ? d.logo_url || null
+            : existingConfig?.logo_url || null,
+          allowed_domains: customizationCheck.allowed
+            ? d.allowed_domains
+            : existingConfig?.allowed_domains || [],
           placeholder_text: d.placeholder_text,
         },
         { onConflict: "chatbot_id" }

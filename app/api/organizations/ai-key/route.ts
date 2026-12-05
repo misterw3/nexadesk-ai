@@ -10,6 +10,11 @@ import { encryptSecret } from "@/lib/security/encryption";
 import { AI_PROVIDER_PRESETS } from "@/lib/ai/openai-client";
 import { getClientIp } from "@/lib/security/rate-limit";
 import { isEncryptionConfigured } from "@/lib/env";
+import {
+  enforceByokAllowed,
+  getOrganizationPlan,
+  getPlanEntitlements,
+} from "@/services/subscription.service";
 
 const saveAiKeySchema = z.object({
   ai_provider: z.enum(["platform", "openai", "gemini", "groq", "custom"]),
@@ -23,13 +28,17 @@ export async function GET() {
   try {
     const ctx = await requireOrgAccess();
     const admin = createAdminClient();
-    const { data, error } = await admin
-      .from("organizations")
-      .select(
-        "ai_provider, ai_base_url, ai_model, ai_embedding_model, encrypted_ai_api_key"
-      )
-      .eq("id", ctx.activeOrganization.id)
-      .single();
+    const [{ data, error }, planInfo] = await Promise.all([
+      admin
+        .from("organizations")
+        .select(
+          "ai_provider, ai_base_url, ai_model, ai_embedding_model, encrypted_ai_api_key"
+        )
+        .eq("id", ctx.activeOrganization.id)
+        .single(),
+      getOrganizationPlan(ctx.activeOrganization.id),
+    ]);
+    const entitlements = getPlanEntitlements(planInfo.plan);
 
     if (error) {
       return NextResponse.json({
@@ -39,6 +48,8 @@ export async function GET() {
         ai_embedding_model: "",
         hasCustomApiKey: false,
         migrationRequired: true,
+        allowByok: entitlements.allowByokAiKey,
+        planName: entitlements.planName,
         role: ctx.activeRole,
       });
     }
@@ -50,6 +61,8 @@ export async function GET() {
       ai_embedding_model: data.ai_embedding_model || "",
       hasCustomApiKey: Boolean(data.encrypted_ai_api_key),
       migrationRequired: false,
+      allowByok: entitlements.allowByokAiKey,
+      planName: entitlements.planName,
       role: ctx.activeRole,
     });
   } catch (err) {
@@ -105,6 +118,14 @@ export async function PUT(request: Request) {
         ai_provider: "platform",
         hasCustomApiKey: false,
       });
+    }
+
+    const byokCheck = await enforceByokAllowed(ctx.activeOrganization.id);
+    if (!byokCheck.allowed) {
+      return NextResponse.json(
+        { error: byokCheck.reason, code: "PLAN_LOCKED" },
+        { status: 403 }
+      );
     }
 
     if (!isEncryptionConfigured()) {

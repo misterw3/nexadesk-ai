@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, Save, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, KeyRound, Loader2, Lock, Save, ShieldCheck } from "lucide-react";
 import { BUSINESS_CATEGORIES, type Organization } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -72,6 +73,8 @@ export default function SettingsPage() {
   const [aiEmbedModel, setAiEmbedModel] = useState("");
   const [hasCustomApiKey, setHasCustomApiKey] = useState(false);
   const [aiMigrationRequired, setAiMigrationRequired] = useState(false);
+  const [allowByok, setAllowByok] = useState(true);
+  const [planName, setPlanName] = useState("Starter");
   const [savingAi, setSavingAi] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiSuccess, setAiSuccess] = useState<string | null>(null);
@@ -112,6 +115,8 @@ export default function SettingsPage() {
           setAiEmbedModel(aiJson.ai_embedding_model || "");
           setHasCustomApiKey(Boolean(aiJson.hasCustomApiKey));
           setAiMigrationRequired(Boolean(aiJson.migrationRequired));
+          setAllowByok(aiJson.allowByok !== false);
+          setPlanName(aiJson.planName || "Starter");
         }
 
         setLoading(false);
@@ -277,6 +282,28 @@ export default function SettingsPage() {
               message="Jalankan supabase/migrations/20261205000001_org_byok_and_midtrans.sql di Supabase SQL Editor untuk mengaktifkan penyimpanan API Key per organisasi."
             />
           )}
+          {!allowByok && (
+            <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <Lock className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="text-xs font-semibold text-white">
+                    Custom AI API Key (BYOK) Terkunci di Paket {planName}
+                  </p>
+                  <p className="text-[11px] text-slate-300">
+                    Paket {planName} menggunakan AI Engine bawaan platform. Upgrade ke Professional atau Enterprise untuk memakai API Key OpenAI, Gemini, atau Groq milik sendiri.
+                  </p>
+                </div>
+              </div>
+              <Link
+                href="/subscription"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/25 transition shrink-0"
+              >
+                Upgrade
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          )}
           {aiError && <StatusBanner variant="error" message={aiError} />}
           {aiSuccess && <StatusBanner variant="success" message={aiSuccess} />}
 
@@ -290,7 +317,7 @@ export default function SettingsPage() {
                   onChange={(e) =>
                     handleProviderChange(e.target.value as ProviderOption)
                   }
-                  disabled={!canEdit}
+                  disabled={!canEdit || !allowByok}
                 >
                   <option value="platform">Default Platform (Bawaan Server)</option>
                   <option value="openai">OpenAI (API Key Sendiri)</option>
@@ -373,7 +400,7 @@ export default function SettingsPage() {
             {canEdit && (
               <Button
                 type="submit"
-                disabled={savingAi}
+                disabled={savingAi || (!allowByok && aiProvider !== "platform")}
                 className="btn-brand-gradient text-white border-0"
               >
                 {savingAi ? (

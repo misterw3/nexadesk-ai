@@ -8,7 +8,10 @@ import { resolveOrgAIConfig } from "@/lib/ai/openai-client";
 import { buildSystemInstructions } from "@/lib/ai/prompt-builder";
 import { AI_TOOL_DEFINITIONS, executeAITool } from "@/lib/ai/tools";
 import { searchOrganizationKnowledge } from "@/services/knowledge.service";
-import { enforceMonthlyTokenLimit } from "@/services/subscription.service";
+import {
+  enforceMonthlyTokenLimit,
+  enforceSubscriptionActive,
+} from "@/services/subscription.service";
 import type {
   ChannelType,
   Chatbot,
@@ -93,7 +96,20 @@ export async function generateAssistantReply(
     };
   }
 
-  // 2. Enforce monthly AI token quota server-side
+  // 2. Enforce active subscription status & monthly AI token quota server-side
+  const activeCheck = await enforceSubscriptionActive(params.organizationId);
+  if (!activeCheck.allowed) {
+    return {
+      reply:
+        "Layanan asisten AI sedang tidak aktif karena masa langganan telah berakhir. Silakan hubungi tim kami secara langsung.",
+      tokensUsed: 0,
+      responseTimeMs: Date.now() - startedAt,
+      ragChunksUsed: 0,
+      handoffTriggered: false,
+      toolCalls: [],
+    };
+  }
+
   const tokenLimit = await enforceMonthlyTokenLimit(params.organizationId);
   if (!tokenLimit.allowed) {
     return {

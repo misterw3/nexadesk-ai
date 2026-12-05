@@ -14,15 +14,18 @@ export default function AuthLayout({
 }) {
   return (
     <div className="min-h-screen bg-[#05060c] text-slate-100 grid grid-cols-1 lg:grid-cols-12 relative overflow-hidden">
-      {/* Subtle Background Grid & Starfield */}
-      <div className="pointer-events-none fixed inset-0 bg-enterprise-grid opacity-60" />
-      <div className="pointer-events-none fixed inset-0 bg-starfield opacity-55" />
+      {/* Subtle Animated Background Grid, Starfield & Right Aurora */}
+      <div className="pointer-events-none fixed inset-0 bg-enterprise-grid opacity-55 animate-grid-float" />
+      <div className="pointer-events-none fixed inset-0 bg-starfield opacity-65 animate-star-twinkle" />
+      <div className="pointer-events-none fixed top-[-12%] right-[-8%] h-[540px] w-[540px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(99,102,241,0.22)_0%,rgba(38,165,228,0.12)_48%,transparent_75%)] blur-3xl animate-aurora-alt" />
+      <div className="pointer-events-none fixed bottom-[-16%] right-[12%] h-[460px] w-[460px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(168,85,247,0.18)_0%,rgba(236,72,153,0.08)_50%,transparent_75%)] blur-3xl animate-aurora-slow" />
 
       {/* LEFT PANEL: Enterprise Brand Showcase (Desktop) */}
       <aside className="hidden lg:flex lg:col-span-6 relative flex-col justify-between p-12 xl:p-16 border-r border-white/[0.07] bg-[#070811]/85 overflow-hidden">
-        {/* Atmospheric Aurora Glow */}
-        <div className="pointer-events-none absolute -top-24 -left-24 h-[520px] w-[460px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.28)_0%,transparent_70%)] blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -right-24 h-[520px] w-[460px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(38,165,228,0.22)_0%,rgba(168,85,247,0.14)_50%,transparent_75%)] blur-3xl" />
+        {/* Animated Atmospheric Aurora Glows & Sweeping Light Beam */}
+        <div className="pointer-events-none absolute -top-24 -left-24 h-[540px] w-[480px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.34)_0%,transparent_70%)] blur-3xl animate-aurora-slow" />
+        <div className="pointer-events-none absolute -bottom-24 -right-24 h-[540px] w-[480px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(38,165,228,0.26)_0%,rgba(168,85,247,0.16)_50%,transparent_75%)] blur-3xl animate-aurora-alt" />
+        <div className="pointer-events-none absolute top-1/3 left-0 h-[180px] w-[55%] bg-gradient-to-r from-transparent via-[#38bdf8]/20 to-transparent blur-2xl animate-beam-sweep" />
 
         {/* Top Logo */}
         <div className="relative z-10">

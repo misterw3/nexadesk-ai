@@ -9,7 +9,10 @@ import {
   normalizeTelegramUpdate,
 } from "@/lib/telegram/webhook";
 import { sha256Hex } from "@/lib/security/encryption";
-import { evaluateLimit } from "@/services/subscription.service";
+import {
+  evaluateLimit,
+  getPlanEntitlements,
+} from "@/services/subscription.service";
 import {
   createLeadSchema,
   onboardingSchema,
@@ -84,6 +87,53 @@ describe("Telegram Integration, Validation & Subscription Limits", () => {
     const blocked = evaluateLimit(1, 1, "chatbots", "Starter");
     expect(blocked.allowed).toBe(false);
     expect(blocked.reason).toContain("Starter plan limit reached");
+
+    const starterEnt = getPlanEntitlements({
+      code: "starter",
+      name: "Starter",
+      max_chatbots: 1,
+      max_documents: 15,
+      max_team_members: 3,
+      max_monthly_conversations: 1000,
+      max_monthly_ai_tokens: 750000,
+      max_telegram_connections: 1,
+      allow_widget_customization: false,
+    });
+    expect(starterEnt.allowWhatsAppCloud).toBe(false);
+    expect(starterEnt.maxWhatsAppConnections).toBe(0);
+    expect(starterEnt.allowWidgetCustomization).toBe(false);
+    expect(starterEnt.allowByokAiKey).toBe(false);
+
+    const proEnt = getPlanEntitlements({
+      code: "professional",
+      name: "Professional",
+      max_chatbots: 5,
+      max_documents: 100,
+      max_team_members: 15,
+      max_monthly_conversations: 10000,
+      max_monthly_ai_tokens: 5000000,
+      max_telegram_connections: 5,
+      allow_widget_customization: true,
+    });
+    expect(proEnt.allowWhatsAppCloud).toBe(true);
+    expect(proEnt.maxWhatsAppConnections).toBe(3);
+    expect(proEnt.allowWidgetCustomization).toBe(true);
+    expect(proEnt.allowByokAiKey).toBe(true);
+    expect(proEnt.allowPrioritySupport).toBe(false);
+
+    const entEnt = getPlanEntitlements({
+      code: "enterprise",
+      name: "Enterprise",
+      max_chatbots: 25,
+      max_documents: 1000,
+      max_team_members: 100,
+      max_monthly_conversations: 100000,
+      max_monthly_ai_tokens: 30000000,
+      max_telegram_connections: 25,
+      allow_widget_customization: true,
+    });
+    expect(entEnt.maxWhatsAppConnections).toBe(25);
+    expect(entEnt.allowPrioritySupport).toBe(true);
   });
 
   it("validates onboarding, widget chat, and lead payloads with Zod", () => {
