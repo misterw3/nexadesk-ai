@@ -5,21 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { loginSchema } from "@/lib/validation/schemas";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { StatusBanner } from "@/components/ui/status-banner";
 
 type LoginValues = z.infer<typeof loginSchema>;
@@ -27,6 +19,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 export default function LoginPage() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -62,70 +55,110 @@ export default function LoginPage() {
   }
 
   return (
-    <Card className="glass-panel rounded-2xl border-white/[0.09]">
-      <CardHeader>
-        <CardTitle className="text-xl text-white">Masuk ke Workspace</CardTitle>
-        <CardDescription className="text-slate-400">
-          Masukkan email dan kata sandi untuk mengelola asisten AI bisnis Anda.
-        </CardDescription>
-      </CardHeader>
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <CardContent className="space-y-4">
-          {error && <StatusBanner variant="error" message={error} />}
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
+    <div className="glass-panel rounded-3xl p-7 sm:p-9 space-y-7 border-white/[0.1]">
+      <div className="space-y-2">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#26A5E4]">
+          Selamat Datang Kembali
+        </p>
+        <h1 className="text-2xl sm:text-[26px] font-bold tracking-tight text-white">
+          Masuk ke Workspace
+        </h1>
+        <p className="text-sm text-slate-400">
+          Kelola AI Chatbot, Telegram, WhatsApp Cloud, dan prospek bisnis Anda.
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        {error && <StatusBanner variant="error" message={error} />}
+
+        <div className="space-y-2">
+          <Label htmlFor="email" className="text-xs font-medium text-slate-300">
+            Email Bisnis
+          </Label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
             <Input
               id="email"
               type="email"
               placeholder="nama@perusahaan.com"
               autoComplete="email"
+              className="h-11 pl-10 rounded-xl bg-[#07080f] border-white/[0.1] focus-visible:border-[#26A5E4]"
               {...register("email")}
             />
-            {errors.email && (
-              <p className="text-xs text-red-400">{errors.email.message}</p>
-            )}
           </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="password">Kata Sandi</Label>
-              <Link
-                href="/forgot-password"
-                className="text-xs text-[#5bc0f0] hover:underline"
-              >
-                Lupa kata sandi?
-              </Link>
-            </div>
+          {errors.email && (
+            <p className="text-xs text-red-400">{errors.email.message}</p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label
+              htmlFor="password"
+              className="text-xs font-medium text-slate-300"
+            >
+              Kata Sandi
+            </Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-[#5bc0f0] hover:text-white transition-colors"
+            >
+              Lupa kata sandi?
+            </Link>
+          </div>
+          <div className="relative">
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-500" />
             <Input
               id="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Masukkan kata sandi"
               autoComplete="current-password"
+              className="h-11 pl-10 pr-10 rounded-xl bg-[#07080f] border-white/[0.1] focus-visible:border-[#26A5E4]"
               {...register("password")}
             />
-            {errors.password && (
-              <p className="text-xs text-red-400">{errors.password.message}</p>
-            )}
-          </div>
-        </CardContent>
-        <CardFooter className="flex flex-col gap-3 pt-4">
-          <Button
-            type="submit"
-            className="btn-brand-gradient w-full text-white border-0"
-            disabled={isSubmitting}
-          >
-            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Masuk
-          </Button>
-          <p className="text-xs text-slate-400 text-center">
-            Belum punya akun?{" "}
-            <Link
-              href="/register"
-              className="text-[#5bc0f0] hover:underline font-medium"
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-200 transition-colors"
+              aria-label={showPassword ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
             >
-              Buat workspace gratis
-            </Link>
-          </p>
-        </CardFooter>
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          {errors.password && (
+            <p className="text-xs text-red-400">{errors.password.message}</p>
+          )}
+        </div>
+
+        <Button
+          type="submit"
+          className="btn-brand-gradient h-11 w-full rounded-xl text-sm font-semibold text-white border-0"
+          disabled={isSubmitting}
+        >
+          {isSubmitting ? (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          ) : (
+            <ArrowRight className="mr-2 h-4 w-4" />
+          )}
+          Masuk ke Dashboard
+        </Button>
       </form>
-    </Card>
+
+      <div className="pt-4 border-t border-white/[0.07] text-center">
+        <p className="text-xs text-slate-400">
+          Belum punya akun workspace?{" "}
+          <Link
+            href="/register"
+            className="text-[#5bc0f0] hover:text-white font-semibold transition-colors"
+          >
+            Daftar gratis sekarang
+          </Link>
+        </p>
+      </div>
+    </div>
   );
 }
