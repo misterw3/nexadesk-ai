@@ -15,7 +15,9 @@ export async function GET() {
     const supabase = await createClient();
     const { data, error } = await supabase
       .from("organization_members")
-      .select("*, profiles(id, email, full_name, avatar_url)")
+      .select(
+        "*, profiles!organization_members_user_id_fkey(id, email, full_name, avatar_url)"
+      )
       .eq("organization_id", ctx.activeOrganization.id)
       .order("created_at", { ascending: true });
 
@@ -73,7 +75,9 @@ export async function POST(request: Request) {
         role: parsed.data.role,
         invited_by: ctx.user.id,
       })
-      .select("*, profiles(id, email, full_name, avatar_url)")
+      .select(
+        "*, profiles!organization_members_user_id_fkey(id, email, full_name, avatar_url)"
+      )
       .single();
 
     if (error) {
